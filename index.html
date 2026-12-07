@@ -179,9 +179,9 @@ day=new Date(t);closeS();render()}
 function del(id){var r=S.recs.filter(x=>x.id==id)[0];if(!r)return;S.recs=S.recs.filter(x=>x.id!=id);if(DB){var d=Object.assign({},r,{del:true,delAt:Date.now()});TR.unshift(d);DB.collection('records').doc(''+id).set(d).catch(fail)}else save();closeS();render()}
 document.getElementById('sheet').addEventListener('click',function(e){if(e.target==this)closeS()});
 var DB=null,ld=false,ME='',PR={},US=null,fb='all',rk='',PAL=['#a8663f','#72806a','#b0706a','#7d8579','#c0553f','#9a7f64','#55705f','#b29c6c'];
-function pc(id){var s=0;for(var i=0;i<id.length;i++)s=(s*31+id.charCodeAt(i))>>>0;return PAL[s%PAL.length]}
+function pc(id){var nn=PR[id];if(nn=='Rita')return'#c0553f';if(nn=='Hoho')return'#4a6fa0';var s=0;for(var i=0;i<id.length;i++)s=(s*31+id.charCodeAt(i))>>>0;return PAL[s%PAL.length]}
 function nm0(id){return(PR[id]||'家人').replace(/[<>&"']/g,'')}
-function byTag(r){return r.by?'<span class="by" style="background:'+pc(r.by)+'">'+nm0(r.by)+'</span>':'<span class="by" style="background:#ab9e8d">未標記</span>'}
+function byTag(r){return r.by?'<span class="by" style="background:'+pc(r.by)+'">'+nm0(r.by)+'</span>':'<span class="by" style="background:#c0553f">Rita</span>'}
 function people(){var o=[];S.recs.forEach(r=>{if(r.by&&o.indexOf(r.by)<0)o.push(r.by)});return o}
 function chips(){var p=people();if(p.length<2)return'';return'<div class="seg"><button class="'+(fb=='all'?'on':'')+'" onclick="fb=\'all\';render()">全部</button>'+p.map(i=>'<button class="'+(fb==i?'on':'')+'" onclick="fb=\''+i.replace(/[<>&"']/g,'')+'\';render()">'+nm0(i)+'</button>').join('')+'</div>'}
 async function rn(){if(!US)return;var ids=people();if(ME&&ids.indexOf(ME)<0)ids.push(ME);var k=ids.join();if(!ids.length||k==rk)return;rk=k;try{var ps=await US.profiles(ids);ids.forEach(i=>{if(ps[i]&&ps[i].name)PR[i]=ps[i].name});render()}catch(e){}}
@@ -198,7 +198,7 @@ function showDenied(){var e=FB&&FB.auth.currentUser;showLogin('這個帳號'+(e?
 function glogin(){if(!FB)return;var p=new FB.U.GoogleAuthProvider();FB.U.signInWithPopup(FB.auth,p).catch(function(e){if(e&&/popup/.test(e.code||''))FB.U.signInWithRedirect(FB.auth,p);else showLogin('登入失敗，請再試一次')})}
 function glogout(){if(FB)FB.U.signOut(FB.auth)}
 function errS(e){if(e&&e.code=='permission-denied')showDenied();else sy('⚠️ 同步中斷')}
-function merge(){var all=Object.values(Object.assign({},G[0],G[1],G[2])),cut=Date.now()-30*864e5;S.recs=all.filter(function(r){return !r.del});TR=all.filter(function(r){return r.del&&r.delAt>cut}).sort(function(a,b){return b.delAt-a.delAt});var m=document.getElementById('main'),st=m.scrollTop;render();m.scrollTop=st;rn()}
+function merge(){var all=Object.values(Object.assign({},G[0],G[1],G[2])),cut=Date.now()-30*864e5;S.recs=all.filter(function(r){return !r.del});TR=all.filter(function(r){return r.del&&r.delAt>cut}).sort(function(a,b){return b.delAt-a.delAt});var m=document.getElementById('main'),st=m.scrollTop;render();m.scrollTop=st;rn();claim()}
 function onS(i){return function(sn){G[i]={};sn.docs.forEach(function(d){G[i][d.id]=d.data()});if(i==0){ld=!sn.metadata.fromCache;sy(sn.metadata.hasPendingWrites?'☁️ 儲存中…':sn.metadata.fromCache?'☁️ 連線中…':'☁️ 已同步')}merge()}}
 function sub(days){var F=FB.F,fs=FB.fs;un.forEach(function(f){f()});un=[];G=[{},{},{}];var c=F.collection(fs,'records');winStart=days?Date.now()-days*864e5:0;
 un.push(F.onSnapshot(days?F.query(c,F.where('t','>=',winStart)):c,onS(0),errS));
@@ -220,6 +220,8 @@ async function clr(){if(!await needPw('即將刪除所有記錄（全家人的�
 function openTr(){document.getElementById('box').innerHTML='<h3>最近刪除（保留 30 天）</h3>'+(TR.length?TR.map(function(r){return'<div class="row"><div class="em">'+ic(r.k)+'</div><div style="flex:1"><div class="nm">'+T[r.k][1]+'</div><div class="dtl">'+loc(r.t).replace('T',' ')+' '+detail(r)+'</div></div><button style="padding:8px 12px;border:0;border-radius:8px;background:var(--p);color:#fff" onclick="restoreTr('+r.id+')">還原</button></div>'}).join(''):'<div class="empty">沒有最近刪除的記錄</div>')+'<div class="btns"><button onclick="emptyTr()">清空（需密碼）</button><button onclick="closeS()">關閉</button></div>';document.getElementById('sheet').classList.add('show')}
 function restoreTr(id){var r=TR.filter(function(x){return x.id==id})[0];if(!r)return;var d=Object.assign({},r);delete d.del;delete d.delAt;TR=TR.filter(function(x){return x.id!=id});S.recs.push(d);if(DB)DB.collection('records').doc(''+id).set(d).catch(fail);render();openTr()}
 async function emptyTr(){if(!TR.length||!await needPw('即將永久刪除「最近刪除」內的全部記錄。'))return;var l=TR.slice();TR=[];try{for(var r of l)await FB.F.deleteDoc(FB.F.doc(FB.fs,'records',''+r.id))}catch(e){fail(e)}openTr()}
+var NM={'r79101650323@gmail.com':'Rita','okmijnuhb2013@gmail.com':'Hoho'},cl=0;
+function claim(){if(cl||!FB||!ME)return;var u=FB.auth.currentUser;if(!u||(u.email||'').toLowerCase()!='r79101650323@gmail.com')return;var l=S.recs.concat(TR).filter(function(r){return !r.by});if(!l.length)return;cl=1;var F=FB.F,fs=FB.fs,p=Promise.resolve();for(var i=0;i<l.length;i+=400){(function(a){p=p.then(function(){var b=F.writeBatch(fs);a.forEach(function(r){b.update(F.doc(fs,'records',''+r.id),{by:ME})});return b.commit()})})(l.slice(i,i+400))}p.then(function(){cl=0}).catch(function(e){cl=2;fail(e)})}
 var PCOL=['#34391f','#8b9a45','#edb356','#c07b2c','#4d4446'],PCN=['墨綠','黃綠','黃','棕','黑褐'],PST=['偏軟','正常','偏硬'],PO={st:1,co:-1,wt:0,ph:null,phNew:0,phDel:0};
 function poSvg(c,s){return'<svg viewBox="0 0 40 36" width="'+s+'" height="'+Math.round(s*.9)+'" fill="'+c+'"><ellipse cx="20" cy="29" rx="17" ry="7"/><ellipse cx="20" cy="20" rx="12" ry="6"/><path d="M20 4c4 2 6 5 6 9H14c0-4 2-7 6-9z"/></svg>'}
 function poBlock(r){var v=(r&&r.v)||{};PO={st:v.st!=null?v.st:1,co:v.co!=null?v.co:-1,wt:v.wt||0,ph:null,phNew:0,phDel:0};if(r&&v.ph&&DB)DB.collection('photos').doc(''+r.id).get().then(function(s){if(s.exists){PO.ph=s.data().d;poUp()}}).catch(function(){});return'<div id="po"></div>'}
@@ -232,11 +234,11 @@ try{FB=await initFirebase()}catch(e){sy('⚠️ 無法載入 Firebase');return}
 var F=FB.F,fs=FB.fs;
 FB.U.onAuthStateChanged(FB.auth,async function(u){
 if(!u){un.forEach(function(f){f()});un=[];DB=null;US=null;showLogin('');return}
-hideLogin();ME=u.uid;
-US={id:async function(){return u.uid},profiles:async function(ids){var o={};await Promise.all(ids.map(async function(i){try{var s=await F.getDoc(F.doc(fs,'users',i));o[i]={name:s.exists()?s.data().name:''}}catch(e){o[i]={name:''}}}));return o}};
+hideLogin();ME=u.uid;PR[ME]=NM[(u.email||'').toLowerCase()]||u.displayName||'家人';
+US={id:async function(){return u.uid},profiles:async function(ids){var o={};await Promise.all(ids.map(async function(i){try{var s=await F.getDoc(F.doc(fs,'users',i));o[i]={name:s.exists()?(NM[(s.data().email||'').toLowerCase()]||s.data().name):''}}catch(e){o[i]={name:''}}}));return o}};
 var W=function(s){return{exists:s.exists(),data:function(){return s.data()}}};
 DB={collection:function(n){return{doc:function(id){var r=F.doc(fs,n,id);return{set:function(d){return F.setDoc(r,d)},delete:function(){return F.deleteDoc(r)},get:async function(){return W(await F.getDoc(r))}}}}},doc:function(p){var r=F.doc(fs,p);return{get:async function(){return W(await F.getDoc(r))},set:function(d){return F.setDoc(r,d)},onSnapshot:function(cb,eb){return F.onSnapshot(r,function(s){cb(W(s))},eb)}}}};
-try{await F.setDoc(F.doc(fs,'users',u.uid),{name:u.displayName||(u.email||'').split('@')[0]||'家人'})}catch(e){errS(e);return}
+try{await F.setDoc(F.doc(fs,'users',u.uid),{name:u.displayName||(u.email||'').split('@')[0]||'家人',email:(u.email||'').toLowerCase()})}catch(e){errS(e);return}
 try{var bs=await DB.doc('meta/baby').get();if(!bs.exists)await DB.doc('meta/baby').set({birth:S.birth})}catch(e){errS(e);return}
 sub(30);rn();autoBackup();
 DB.doc('meta/baby').onSnapshot(function(s){if(s.exists&&s.data().birth&&s.data().birth!==S.birth){S.birth=s.data().birth;render()}},function(){});
